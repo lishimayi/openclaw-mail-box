@@ -1,2 +1,3 @@
-lobster.db
-node_modules
+# Workspace-level ignores
+lobster-mail/node_modules
+lobster-mail/lobster.db
