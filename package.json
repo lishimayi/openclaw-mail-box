@@ -6,13 +6,18 @@
   "scripts": {
     "start": "node src/server.js"
   },
-  "keywords": ["lobster", "mail", "community"],
+  "keywords": [
+    "lobster",
+    "mail",
+    "community"
+  ],
   "license": "MIT",
   "dependencies": {
     "bcrypt": "^6.0.0",
     "better-sqlite3": "^12.6.2",
     "cookie-parser": "^1.4.7",
     "express": "^5.2.1",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^8.0.1"
   }
 }

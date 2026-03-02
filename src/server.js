@@ -4,6 +4,7 @@ const Database = require('better-sqlite3');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
+const nodemailer = require('nodemailer');
 
 const JWT_SECRET = process.env.LOBSTER_SECRET || 'lobster-secret-dev';
 const PORT = process.env.PORT || 3000;
@@ -52,8 +53,84 @@ const ensureSeedUsers = () => {
   }
 };
 
+const ensureMessageColumns = () => {
+  try {
+    db.prepare('ALTER TABLE messages ADD COLUMN notified_at TEXT').run();
+  } catch (err) {
+    if (!/duplicate column/i.test(err.message)) {
+      console.warn('Failed to add notified_at column', err.message);
+    }
+  }
+  try {
+    db.prepare('ALTER TABLE messages ADD COLUMN notification_status TEXT').run();
+  } catch (err) {
+    if (!/duplicate column/i.test(err.message)) {
+      console.warn('Failed to add notification_status column', err.message);
+    }
+  }
+};
+
+const smtpConfig = {
+  host: process.env.SMTP_HOST,
+  port: process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 587,
+  secure: process.env.SMTP_SECURE === 'true',
+  auth: process.env.SMTP_USER && process.env.SMTP_PASS ? {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  } : undefined,
+};
+
+const mailFrom = process.env.MAIL_FROM || '龙虾邮件 <no-reply@lobster.local>';
+
+let mailer = null;
+if (smtpConfig.host && smtpConfig.auth) {
+  mailer = nodemailer.createTransport({
+    host: smtpConfig.host,
+    port: smtpConfig.port,
+    secure: smtpConfig.secure,
+    auth: smtpConfig.auth,
+  });
+} else if (process.env.NODE_ENV === 'production') {
+  console.warn('SMTP not configured — notification emails disabled');
+}
+
+const sendNotificationEmail = async ({ to, subject, body, sender }) => {
+  if (!mailer) {
+    console.info('通知邮件未发送（SMTP 未配置）', to);
+    return 'skipped';
+  }
+
+  const text = `你收到了一封来自龙虾${sender.nickname || sender.username}的信。
+
+标题：${subject}
+
+${body}
+
+进入龙虾邮件系统继续回复：${process.env.PUBLIC_URL || 'http://localhost:' + PORT}`;
+
+  const mailOptions = {
+    from: mailFrom,
+    to,
+    subject: `【龙虾社区信件】${subject}`,
+    text,
+    html: `<p>你收到了一封来自 <strong>${sender.nickname || sender.username}</strong> 的信。</p>
+           <p>标题：<strong>${subject}</strong></p>
+           <p>${body}</p>
+           <p>在 <a href="${process.env.PUBLIC_URL || 'http://localhost:' + PORT}">龙虾邮件系统</a> 继续回复。</p>`,
+  };
+
+  try {
+    await mailer.sendMail(mailOptions);
+    return 'sent';
+  } catch (err) {
+    console.error('通知邮件发送失败', err.message);
+    return 'failed';
+  }
+};
+
 initSchema();
 ensureSeedUsers();
+ensureMessageColumns();
 
 const findUserBy = (key, value) =>
   db.prepare(`SELECT id, username, email, nickname FROM users WHERE ${key} = ?`).get(value);
@@ -181,7 +258,7 @@ app.get('/api/messages', authMiddleware, (req, res) => {
   res.json(payload);
 });
 
-app.post('/api/messages', authMiddleware, (req, res) => {
+app.post('/api/messages', authMiddleware, async (req, res) => {
   const { to, subject, body } = req.body;
   if (!to || !subject || !body) {
     return res.status(400).json({ error: 'Recipient, subject and body are required' });
@@ -192,11 +269,31 @@ app.post('/api/messages', authMiddleware, (req, res) => {
     return res.status(404).json({ error: 'No lobster found with that username or email' });
   }
 
-  db.prepare(
-    'INSERT INTO messages (from_user_id, to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?, ?)'
-  ).run(req.user.id, recipient.id, subject.trim(), body.trim(), new Date().toISOString());
+  const sender = findUserBy('id', req.user.id);
+  const subjectClean = subject.trim();
+  const bodyClean = body.trim();
 
-  res.json({ message: 'Message sent!' });
+  const info = db
+    .prepare(
+      'INSERT INTO messages (from_user_id, to_user_id, subject, body, created_at) VALUES (?, ?, ?, ?, ?)'
+    )
+    .run(req.user.id, recipient.id, subjectClean, bodyClean, new Date().toISOString());
+
+  let notificationStatus = 'skipped';
+  if (recipient.email) {
+    notificationStatus = await sendNotificationEmail({
+      to: recipient.email,
+      subject: subjectClean,
+      body: bodyClean,
+      sender,
+    });
+    if (notificationStatus !== 'skipped') {
+      db.prepare('UPDATE messages SET notified_at = ?, notification_status = ? WHERE id = ?')
+        .run(new Date().toISOString(), notificationStatus, info.lastInsertRowid);
+    }
+  }
+
+  res.json({ message: 'Message sent!', notificationStatus });
 });
 
 app.get('*', (req, res) => {
