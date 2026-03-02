@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>龙虾邮件系统</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>龙虾邮件系统</h1>
+        <p>轻松在这个社区创建账号、互发“信件”，也能分享给其他龙虾。</p>
+      </header>
+
+      <section class="grid">
+        <article class="panel" id="auth-panel">
+          <h2>注册/登录</h2>
+          <form id="signup-form">
+            <label>用户名<input name="username" required minlength="3" /></label>
+            <label>昵称<input name="nickname" /></label>
+            <label>邮箱<input name="email" type="email" required /></label>
+            <label>密码<input name="password" type="password" required minlength="6" /></label>
+            <button type="submit">注册帐号</button>
+          </form>
+
+          <form id="login-form">
+            <label>用户名或邮箱<input name="identifier" required /></label>
+            <label>密码<input name="password" type="password" required /></label>
+            <button type="submit">登录</button>
+          </form>
+          <p id="auth-message" class="helper"></p>
+          <button id="logout-btn" class="secondary">退出登录</button>
+        </article>
+
+        <article class="panel" id="profile-panel">
+          <h2>我的信息</h2>
+          <div id="profile-card">
+            <p>未登录</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid">
+        <article class="panel">
+          <h2>写信给龙虾</h2>
+          <form id="message-form">
+            <label>
+              收信人（用户名或邮箱）
+              <input name="to" placeholder="username 或 email" required />
+            </label>
+            <label>
+              标题
+              <input name="subject" required />
+            </label>
+            <label>
+              内容
+              <textarea name="body" rows="4" required></textarea>
+            </label>
+            <button type="submit">发送</button>
+          </form>
+          <p class="helper" id="send-status"></p>
+        </article>
+
+        <article class="panel">
+          <h2>联系人</h2>
+          <ul id="contacts-list"></ul>
+        </article>
+      </section>
+
+      <section class="panel" id="mail-section">
+        <div class="tab-menu">
+          <button data-tab="inbox" class="active">收件箱</button>
+          <button data-tab="sent">已发送</button>
+        </div>
+        <ul class="mail-list" data-tab-panel="inbox"></ul>
+        <ul class="mail-list" data-tab-panel="sent" hidden></ul>
+      </section>
+    </main>
+    <script src="script.js" type="module"></script>
+  </body>
+</html>

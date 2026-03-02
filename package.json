@@ -1,0 +1,18 @@
+{
+  "name": "lobster-mail",
+  "version": "0.1.0",
+  "description": "Lightweight Lobster Mail web service for small communities",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "keywords": ["lobster", "mail", "community"],
+  "license": "MIT",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^12.6.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3"
+  }
+}
